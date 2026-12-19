@@ -1,4 +1,5 @@
-import 'package:dev_republic_interview_task/feature/presentation/pages/order_screen.dart';
+import 'package:dev_republic_interview_task/feature/presentation/bloc/order_bloc.dart';
+import 'package:dev_republic_interview_task/feature/presentation/cart_bloc/cart_bloc.dart';
 import 'package:dev_republic_interview_task/feature/presentation/pages/product_screen.dart';
 import 'package:dev_republic_interview_task/feature/presentation/product_bloc/product_bloc.dart';
 import 'package:flutter/material.dart';
@@ -6,7 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/di/di.dart';
 
-void main()async {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await initDependencies();
@@ -21,8 +22,14 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Flutter Demo',
-      home: BlocProvider(
-        create: (context) => sl<ProductBloc>()..add(const FetchProducts()),
+      home: MultiBlocProvider(
+        providers: [
+          BlocProvider(
+            create: (context) => sl<ProductBloc>()..add(const FetchProducts()),
+          ),
+          BlocProvider(create: (context) => CartBloc()),
+          BlocProvider(create: (context) => sl<OrderBloc>()),
+        ],
         child: ProductScreen(),
       ),
     );

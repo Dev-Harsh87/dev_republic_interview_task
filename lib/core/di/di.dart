@@ -2,15 +2,14 @@ import 'package:dev_republic_interview_task/feature/data/datasource/product_data
 import 'package:get_it/get_it.dart';
 
 import '../../feature/data/repository/product_repository.dart';
+import '../../feature/presentation/bloc/order_bloc.dart';
 import '../../feature/presentation/product_bloc/product_bloc.dart';
 
 final sl = GetIt.instance;
 
 Future<void> initDependencies() async {
-
-
   sl.registerLazySingleton<ProductDatasource>(
-        () => ProductDataSourceImpl(),
+    () => ProductDataSourceImpl(),
   );
 
   // Repository
@@ -22,8 +21,12 @@ Future<void> initDependencies() async {
 
   // Bloc
   sl.registerFactory<ProductBloc>(
-        () => ProductBloc(
+    () => ProductBloc(
       sl<ProductRepository>(),
     ),
+  );
+
+  sl.registerFactory<OrderBloc>(
+    () => OrderBloc(),
   );
 }

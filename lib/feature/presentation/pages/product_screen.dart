@@ -1,3 +1,5 @@
+import 'package:dev_republic_interview_task/feature/presentation/cart_bloc/cart_bloc.dart';
+import 'package:dev_republic_interview_task/feature/presentation/pages/order_screen.dart';
 import 'package:dev_republic_interview_task/feature/presentation/product_bloc/product_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -14,9 +16,46 @@ class _ProductScreenState extends State<ProductScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text("Product Screen "),
+        title: const Text("Product Screen"),
         actions: [
-          IconButton(onPressed: () {}, icon: Icon(Icons.add_shopping_cart)),
+          BlocBuilder<CartBloc, CartState>(
+            builder: (context, state) {
+              return Row(
+                children: [
+                  Stack(
+                    children: [
+                      IconButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => OrderScreen(
+                                cart: state.cart,
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.add_shopping_cart),
+                      ),
+
+                      if (state.totalQuantity > 0)
+                        Positioned(
+                          right: 5,
+                          top: 5,
+                          child: CircleAvatar(
+                            radius: 9,
+                            child: Text(
+                              '${state.totalQuantity}',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
         ],
       ),
       body: BlocBuilder<ProductBloc, ProductState>(
@@ -38,7 +77,12 @@ class _ProductScreenState extends State<ProductScreen> {
                   return ListTile(
                       title: Text(product.productName),
                       subtitle: Text('₹${product.productPrice}'),
-                      trailing:TextButton(onPressed: (){}, child: Text("Cart")),
+                      trailing:TextButton(onPressed: (){
+                        context.read<CartBloc>().add(
+                          AddToCartEvent(product),
+
+                        );
+                      }, child: Text("Cart")),
                   );
                 },
 

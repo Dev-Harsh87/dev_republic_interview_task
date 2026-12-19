@@ -2,4 +2,32 @@ part of 'order_bloc.dart';
 
 sealed class OrderEvent extends Equatable {
   const OrderEvent();
+
+  @override
+  List<Object?> get props => [];
+}
+
+class CreateOrderEvent extends OrderEvent {
+  final String customerName;
+  final String orderDate;
+  final List<Items> items;
+  final int totalCents;
+
+  const CreateOrderEvent({
+    required this.customerName,
+    required this.orderDate,
+    required this.items,
+    required this.totalCents,
+  });
+
+  @override
+  List<Object?> get props => [customerName, orderDate, items, totalCents];
+}
+
+class FetchOrderEvent extends OrderEvent {
+  const FetchOrderEvent();
+}
+
+class SyncOrderEvent extends OrderEvent {
+  const SyncOrderEvent();
 }
