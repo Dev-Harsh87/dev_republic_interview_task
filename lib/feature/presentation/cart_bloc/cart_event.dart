@@ -47,3 +47,7 @@ class RemoveQtyEvent extends CartEvent{
   List<Object?> get props => [productId];
 }
 
+class ClearCartEvent extends CartEvent {
+  const ClearCartEvent();
+}
+

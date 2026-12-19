@@ -41,6 +41,7 @@ dependencies:
   connectivity_plus: ^7.3.2
   bloc: ^9.2.2
   get_it: ^9.3.0
+  dio: ^5.11.1
 
 dev_dependencies:
   flutter_test:

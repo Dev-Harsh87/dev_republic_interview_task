@@ -44,5 +44,15 @@ class ProductDummyData {
       productName: 'Logitech Mouse',
       productPrice: 1499,
     ),
+    const ProductModel(
+      productId: 9,
+      productName: 'HP Pavillion',
+      productPrice: 70000,
+    ),
+    const ProductModel(
+      productId: 10,
+      productName: 'Samsung S23',
+      productPrice: 42000,
+    ),
   ];
 }

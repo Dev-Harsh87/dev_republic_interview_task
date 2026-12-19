@@ -17,11 +17,17 @@ class OrderLoading extends OrderState {
 
 class OrderLoaded extends OrderState {
   final List<Orders> orders;
+  final String? message;
+  final String? errorMessage;
 
-  const OrderLoaded(this.orders);
+  const OrderLoaded(
+    this.orders, {
+    this.message,
+    this.errorMessage,
+  });
 
   @override
-  List<Object?> get props => [orders];
+  List<Object?> get props => [orders, message, errorMessage];
 }
 
 class OrderSuccess extends OrderState {

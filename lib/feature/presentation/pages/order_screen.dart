@@ -1,6 +1,8 @@
 import 'package:dev_republic_interview_task/feature/data/model/cart_model.dart';
 import 'package:dev_republic_interview_task/feature/data/model/order_place_model.dart';
 import 'package:dev_republic_interview_task/feature/presentation/bloc/order_bloc.dart';
+import 'package:dev_republic_interview_task/feature/presentation/cart_bloc/cart_bloc.dart';
+import 'package:dev_republic_interview_task/feature/presentation/pages/order_list_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -41,24 +43,26 @@ class _OrderScreenState extends State<OrderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final grandTotal = widget.cart.fold<double>(
-      0,
-      (sum, item) => sum + item.grandTotoal,
-    );
+    final cartState = context.watch<CartBloc>().state;
+    final cart = cartState.cart;
+    final grandTotal = cartState.grandTotal;
 
     return BlocListener<OrderBloc, OrderState>(
       listener: (context, state) {
         if (state is OrderSuccess) {
+          context.read<CartBloc>().add(const ClearCartEvent());
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(state.message)),
+          );
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const OrderListScreen(),
+            ),
           );
         } else if (state is OrderError) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(state.errorMessage)),
-          );
-        } else if (state is OrderLoaded) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Loaded ${state.orders.length} order(s)')),
           );
         }
       },
@@ -155,7 +159,7 @@ class _OrderScreenState extends State<OrderScreen> {
                               ? null
                               : () {
                                   if (_formKey.currentState?.validate() ?? false) {
-                                    if (widget.cart.isEmpty) {
+                                    if (cart.isEmpty) {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         const SnackBar(
                                           content: Text('Cart is empty'),
@@ -165,7 +169,7 @@ class _OrderScreenState extends State<OrderScreen> {
                                     }
                                     final formattedDate =
                                         '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
-                                    final orderItems = widget.cart
+                                    final orderItems = cart
                                         .map(
                                           (item) => Items(
                                             productName: item.prodctModel.productName,
@@ -209,7 +213,7 @@ class _OrderScreenState extends State<OrderScreen> {
               children: [
 
                 Text(
-                  "Order Items (${widget.cart.length})",
+                  "Order Items (${cart.length})",
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
 
@@ -217,28 +221,64 @@ class _OrderScreenState extends State<OrderScreen> {
             ),
             const SizedBox(height: 8),
             Expanded(
-              child: widget.cart.isEmpty
+              child: cart.isEmpty
                   ? const Center(child: Text("No items in cart"))
                   : ListView.separated(
-                      itemCount: widget.cart.length,
+                      itemCount: cart.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
-                        final data = widget.cart[index];
+                        final data = cart[index];
                         return Card(
                           margin: EdgeInsets.zero,
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 4,
-                            ),
-                            title: Text(data.prodctModel.productName),
-                            subtitle: Text("Qty: ${data.qty}"),
-                            trailing: Text(
-                              "₹${data.grandTotoal.toStringAsFixed(2)}",
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+                          child: Column(
+                            children: [
+                              ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 4,
+                                ),
+                                title: Text(data.prodctModel.productName),
+                                subtitle: Text("Qty: ${data.qty}"),
+                                trailing: Text(
+                                  "₹${data.grandTotoal.toStringAsFixed(2)}",
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
-                            ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    ElevatedButton(
+                                      onPressed: () {
+                                        context.read<CartBloc>().add(
+                                              IncreaseQtyEvent(
+                                                data.prodctModel.productId,
+                                              ),
+                                            );
+                                      },
+                                      child: const Text("Increase"),
+                                    ),
+                                    ElevatedButton(
+                                      onPressed: () {
+                                        context.read<CartBloc>().add(
+                                              DecreaseQtyEvent(
+                                                data.prodctModel.productId,
+                                              ),
+                                            );
+                                      },
+                                      child: const Text("Decrease"),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         );
                       },

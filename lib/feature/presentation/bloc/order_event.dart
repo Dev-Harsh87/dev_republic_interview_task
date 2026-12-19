@@ -28,6 +28,24 @@ class FetchOrderEvent extends OrderEvent {
   const FetchOrderEvent();
 }
 
+class UpdateOrderEvent extends OrderEvent {
+  final Orders order;
+
+  const UpdateOrderEvent(this.order);
+
+  @override
+  List<Object?> get props => [order];
+}
+
+class DeleteOrderEvent extends OrderEvent {
+  final String clientOrderId;
+
+  const DeleteOrderEvent(this.clientOrderId);
+
+  @override
+  List<Object?> get props => [clientOrderId];
+}
+
 class SyncOrderEvent extends OrderEvent {
   const SyncOrderEvent();
 }

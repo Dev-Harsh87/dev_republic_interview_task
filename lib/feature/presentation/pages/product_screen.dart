@@ -1,4 +1,5 @@
 import 'package:dev_republic_interview_task/feature/presentation/cart_bloc/cart_bloc.dart';
+import 'package:dev_republic_interview_task/feature/presentation/pages/order_list_screen.dart';
 import 'package:dev_republic_interview_task/feature/presentation/pages/order_screen.dart';
 import 'package:dev_republic_interview_task/feature/presentation/product_bloc/product_bloc.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,17 @@ class _ProductScreenState extends State<ProductScreen> {
       appBar: AppBar(
         title: const Text("Product Screen"),
         actions: [
+          IconButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const OrderListScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.receipt_long),
+          ),
           BlocBuilder<CartBloc, CartState>(
             builder: (context, state) {
               return Row(
@@ -62,7 +74,7 @@ class _ProductScreenState extends State<ProductScreen> {
         builder: (context, state) {
           
           if(state is ProductInitial || state is ProductLoading){
-            return CircularProgressIndicator();
+            return Center(child: CircularProgressIndicator());
           }
           
           if(state is ProductError){
@@ -74,15 +86,23 @@ class _ProductScreenState extends State<ProductScreen> {
               itemCount: state.products.length,
                 itemBuilder: (context, index) {
                   final product = state.products[index];
-                  return ListTile(
-                      title: Text(product.productName),
-                      subtitle: Text('₹${product.productPrice}'),
-                      trailing:TextButton(onPressed: (){
-                        context.read<CartBloc>().add(
-                          AddToCartEvent(product),
+                  return Container(
+                    margin: EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: Colors.black
+                      )
+                    ),
+                    child: ListTile(
+                        title: Text(product.productName),
+                        subtitle: Text('₹${product.productPrice}'),
+                        trailing:TextButton(onPressed: (){
+                          context.read<CartBloc>().add(
+                            AddToCartEvent(product),
 
-                        );
-                      }, child: Text("Cart")),
+                          );
+                        }, child: Text("Cart")),
+                    ),
                   );
                 },
 

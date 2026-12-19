@@ -1,4 +1,9 @@
+import 'package:dev_republic_interview_task/core/database/app_database.dart';
+import 'package:dev_republic_interview_task/core/network/api_class.dart';
+import 'package:dev_republic_interview_task/feature/data/datasource/order_local_datasource.dart';
+import 'package:dev_republic_interview_task/feature/data/datasource/order_remote_datasoruce.dart';
 import 'package:dev_republic_interview_task/feature/data/datasource/product_datasource.dart';
+import 'package:dev_republic_interview_task/feature/data/repository/order_repository.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../feature/data/repository/product_repository.dart';
@@ -8,25 +13,41 @@ import '../../feature/presentation/product_bloc/product_bloc.dart';
 final sl = GetIt.instance;
 
 Future<void> initDependencies() async {
+  sl.registerLazySingleton<AppDatabase>(() => AppDatabase.instance);
+
+  // Datasources
   sl.registerLazySingleton<ProductDatasource>(
     () => ProductDataSourceImpl(),
   );
+  sl.registerLazySingleton<OrderLocalDatasource>(
+    () => OrderLocalDatasourceImpl(sl<AppDatabase>()),
+  );
+  sl.registerLazySingleton<OrderRemoteDatasource>(
+    () => OrderRemoteDatasourceImpl(dio),
+  );
 
-  // Repository
+  // Repositories
   sl.registerLazySingleton<ProductRepository>(
     () => ProductRepositoryImpl(
       sl<ProductDatasource>(),
     ),
   );
+  sl.registerLazySingleton<OrderRepository>(
+    () => OrderRepositoryImpl(
+      sl<OrderLocalDatasource>(),
+      sl<OrderRemoteDatasource>(),
+    ),
+  );
 
-  // Bloc
+  // Blocs
   sl.registerFactory<ProductBloc>(
     () => ProductBloc(
       sl<ProductRepository>(),
     ),
   );
-
   sl.registerFactory<OrderBloc>(
-    () => OrderBloc(),
+    () => OrderBloc(
+      sl<OrderRepository>(),
+    ),
   );
 }

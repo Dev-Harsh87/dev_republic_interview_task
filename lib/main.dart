@@ -20,17 +20,19 @@ class MyApp extends StatelessWidget {
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      home: MultiBlocProvider(
-        providers: [
-          BlocProvider(
-            create: (context) => sl<ProductBloc>()..add(const FetchProducts()),
-          ),
-          BlocProvider(create: (context) => CartBloc()),
-          BlocProvider(create: (context) => sl<OrderBloc>()),
-        ],
-        child: ProductScreen(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (context) => sl<ProductBloc>()..add(const FetchProducts()),
+        ),
+        BlocProvider(create: (context) => CartBloc()),
+        BlocProvider(create: (context) => sl<OrderBloc>()),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false
+        ,
+        title: 'Dev Republic Task Project',
+        home: ProductScreen(),
       ),
     );
   }

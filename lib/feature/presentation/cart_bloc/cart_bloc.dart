@@ -11,6 +11,7 @@ class CartBloc extends Bloc<CartEvent, CartState> {
     on<AddToCartEvent>(_addToCart);
     on<IncreaseQtyEvent>(_increaseQty);
     on<DecreaseQtyEvent>(_decreaseQty);
+    on<ClearCartEvent>((event, emit) => emit(CartState()));
     // on<RemoveQtyEvent>(_removeQty);
   }
   void _addToCart(
@@ -70,9 +71,13 @@ class CartBloc extends Bloc<CartEvent, CartState> {
     );
 
     if (index != -1) {
-      item[index] = item[index].copyWith(
-        qty: item[index].qty -1 ,
-      );
+      if (item[index].qty > 1) {
+        item[index] = item[index].copyWith(
+          qty: item[index].qty - 1,
+        );
+      } else {
+        item.removeAt(index);
+      }
     }
 
     _updateCart(item, emit);

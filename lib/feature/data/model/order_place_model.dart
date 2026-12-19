@@ -1,3 +1,14 @@
+class OrderSyncStatus {
+  static const String pending = 'pending';
+  static const String syncing = 'syncing';
+  static const String synced = 'synced';
+  static const String failed = 'failed';
+  static const String rejected = 'rejected';
+
+  static bool isRetryable(String status) =>
+      status == pending || status == failed;
+}
+
 class OrderPlacedModel {
   final List<Orders> orders;
 
@@ -24,6 +35,7 @@ class Orders {
   final String orderDate;
   final List<Items> items;
   final int totalCents;
+  final String syncStatus;
 
   Orders({
     required this.clientOrderId,
@@ -31,6 +43,7 @@ class Orders {
     required this.orderDate,
     required this.items,
     required this.totalCents,
+    this.syncStatus = 'pending',
   });
 
   factory Orders.fromJson(Map<String, dynamic> json) {
@@ -42,6 +55,7 @@ class Orders {
           .map((v) => Items.fromJson(v as Map<String, dynamic>))
           .toList(),
       totalCents: json['totalCents'] as int? ?? 0,
+      syncStatus: json['syncStatus'] as String? ?? 'pending',
     );
   }
 
