@@ -2,7 +2,9 @@ import 'package:dev_republic_interview_task/feature/data/datasource/product_dumm
 import 'package:dev_republic_interview_task/feature/data/model/order_place_model.dart';
 import 'package:dev_republic_interview_task/feature/data/model/product_model.dart';
 import 'package:dev_republic_interview_task/feature/presentation/bloc/order_bloc.dart';
+import 'package:dev_republic_interview_task/feature/presentation/pages/developer_settings_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class OrderListScreen extends StatefulWidget {
@@ -57,6 +59,22 @@ class _OrderListScreenState extends State<OrderListScreen> {
     }
   }
 
+  (Color, Color) _statusColors(String status) {
+    switch (status) {
+      case OrderSyncStatus.synced:
+        return (Colors.green.shade100, Colors.green.shade800);
+      case OrderSyncStatus.syncing:
+        return (Colors.blue.shade100, Colors.blue.shade800);
+      case OrderSyncStatus.failed:
+        return (Colors.red.shade100, Colors.red.shade800);
+      case OrderSyncStatus.rejected:
+        return (Colors.grey.shade300, Colors.grey.shade900);
+      case OrderSyncStatus.pending:
+      default:
+        return (Colors.orange.shade100, Colors.orange.shade800);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -74,6 +92,18 @@ class _OrderListScreenState extends State<OrderListScreen> {
               context.read<OrderBloc>().add(const SyncOrderEvent());
             },
             icon: const Icon(Icons.sync),
+          ),
+          IconButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const DeveloperSettingsScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.developer_mode),
+            tooltip: 'Developer Settings',
           ),
         ],
       ),
@@ -115,8 +145,12 @@ class _OrderListScreenState extends State<OrderListScreen> {
               separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final order = state.orders[index];
+                final subtotalAmount =
+                    (order.subtotalCents / 100).toStringAsFixed(2);
+                final discountAmount =
+                    (order.discountCents / 100).toStringAsFixed(2);
                 final totalAmount = (order.totalCents / 100).toStringAsFixed(2);
-                final isSynced = order.syncStatus == 'synced';
+                final (bgColor, textColor) = _statusColors(order.syncStatus);
 
                 return Card(
                   margin: EdgeInsets.zero,
@@ -143,9 +177,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: isSynced
-                                    ? Colors.green.shade100
-                                    : Colors.orange.shade100,
+                                color: bgColor,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
@@ -153,9 +185,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  color: isSynced
-                                      ? Colors.green.shade800
-                                      : Colors.orange.shade800,
+                                  color: textColor,
                                 ),
                               ),
                             ),
@@ -171,12 +201,32 @@ class _OrderListScreenState extends State<OrderListScreen> {
                         ),
                         const SizedBox(height: 8),
                         const Divider(height: 1),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Subtotal: ₹$subtotalAmount',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.grey.shade700,
+                              ),
+                            ),
+                            Text(
+                              'Discount (${order.discountPercent}%): -₹$discountAmount',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.green.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 4),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              '₹$totalAmount',
+                              'Total: ₹$totalAmount',
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
@@ -229,6 +279,7 @@ class _EditOrderDialog extends StatefulWidget {
 
 class _EditOrderDialogState extends State<_EditOrderDialog> {
   late final TextEditingController _nameController;
+  late final TextEditingController _discountController;
   final _formKey = GlobalKey<FormState>();
   late String _selectedDate;
   late List<Items> _editableItems;
@@ -238,6 +289,9 @@ class _EditOrderDialogState extends State<_EditOrderDialog> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.order.customerName);
+    _discountController = TextEditingController(
+      text: widget.order.discountPercent.toString(),
+    );
     _selectedDate = widget.order.orderDate;
     _editableItems = List<Items>.from(widget.order.items);
   }
@@ -245,17 +299,27 @@ class _EditOrderDialogState extends State<_EditOrderDialog> {
   @override
   void dispose() {
     _nameController.dispose();
+    _discountController.dispose();
     super.dispose();
   }
 
-  int _computeTotalCents() => _editableItems.fold<int>(
+  int _computeSubtotalCents() => _editableItems.fold<int>(
         0,
         (sum, item) => sum + (item.quantity * item.unitPriceCents),
       );
 
+  int get _parsedDiscountPercent {
+    final text = _discountController.text.trim();
+    if (text.isEmpty) return 0;
+    return (int.tryParse(text) ?? 0).clamp(0, 20);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final totalCents = _computeTotalCents();
+    final subtotalCents = _computeSubtotalCents();
+    final discountPercent = _parsedDiscountPercent;
+    final discountCents = calculateDiscountCents(subtotalCents, discountPercent);
+    final totalCents = subtotalCents - discountCents;
 
     return AlertDialog(
       title: const Text('Edit Order'),
@@ -308,6 +372,31 @@ class _EditOrderDialogState extends State<_EditOrderDialog> {
                       child: const Text('Change'),
                     ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _discountController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'Discount (%)',
+                    hintText: '0 - 20',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    isDense: true,
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return null;
+                    }
+                    final parsed = int.tryParse(value.trim());
+                    if (parsed == null || parsed < 0 || parsed > 20) {
+                      return 'Must be 0–20';
+                    }
+                    return null;
+                  },
                 ),
                 const Divider(),
                 Row(
@@ -443,6 +532,22 @@ class _EditOrderDialogState extends State<_EditOrderDialog> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    const Text('Subtotal'),
+                    Text('₹${(subtotalCents / 100).toStringAsFixed(2)}'),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Discount ($discountPercent%)'),
+                    Text('-₹${(discountCents / 100).toStringAsFixed(2)}'),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
                     const Text(
                       'Total',
                       style: TextStyle(fontWeight: FontWeight.bold),
@@ -467,13 +572,18 @@ class _EditOrderDialogState extends State<_EditOrderDialog> {
           onPressed: () {
             if ((_formKey.currentState?.validate() ?? false) &&
                 _editableItems.isNotEmpty) {
+              final sub = _computeSubtotalCents();
+              final pct = _parsedDiscountPercent;
+              final disc = calculateDiscountCents(sub, pct);
               final updatedOrder = Orders(
                 clientOrderId: widget.order.clientOrderId,
                 customerName: _nameController.text.trim(),
                 orderDate: _selectedDate,
                 items: _editableItems,
-                totalCents: _computeTotalCents(),
-                syncStatus: 'pending',
+                subtotalCents: sub,
+                discountPercent: pct,
+                totalCents: sub - disc,
+                syncStatus: OrderSyncStatus.pending,
               );
               widget.onSave(updatedOrder);
               Navigator.pop(context);

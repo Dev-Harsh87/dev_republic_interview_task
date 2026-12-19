@@ -4,6 +4,7 @@ import 'package:dev_republic_interview_task/feature/presentation/bloc/order_bloc
 import 'package:dev_republic_interview_task/feature/presentation/cart_bloc/cart_bloc.dart';
 import 'package:dev_republic_interview_task/feature/presentation/pages/order_list_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class OrderScreen extends StatefulWidget {
@@ -17,12 +18,14 @@ class OrderScreen extends StatefulWidget {
 class _OrderScreenState extends State<OrderScreen> {
 
   final customerNameController = TextEditingController();
+  final discountController = TextEditingController(text: '0');
   final _formKey = GlobalKey<FormState>();
   DateTime selectedDate = DateTime.now();
 
   @override
   void dispose() {
     customerNameController.dispose();
+    discountController.dispose();
     super.dispose();
   }
 
@@ -41,11 +44,23 @@ class _OrderScreenState extends State<OrderScreen> {
     }
   }
 
+  int get _parsedDiscountPercent {
+    final text = discountController.text.trim();
+    if (text.isEmpty) return 0;
+    return (int.tryParse(text) ?? 0).clamp(0, 20);
+  }
+
   @override
   Widget build(BuildContext context) {
     final cartState = context.watch<CartBloc>().state;
     final cart = cartState.cart;
-    final grandTotal = cartState.grandTotal;
+    final subtotalCents = cart.fold<int>(
+      0,
+      (sum, item) => sum + ((item.prodctModel.productPrice * 100).round() * item.qty),
+    );
+    final discountPercent = _parsedDiscountPercent;
+    final discountCents = calculateDiscountCents(subtotalCents, discountPercent);
+    final totalCents = subtotalCents - discountCents;
 
     return BlocListener<OrderBloc, OrderState>(
       listener: (context, state) {
@@ -148,6 +163,35 @@ class _OrderScreenState extends State<OrderScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: discountController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: 'Discount (%)',
+                      hintText: '0 - 20 (optional)',
+                      prefixIcon: const Icon(Icons.percent),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 14,
+                      ),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return null;
+                      }
+                      final parsed = int.tryParse(value.trim());
+                      if (parsed == null || parsed < 0 || parsed > 20) {
+                        return 'Discount must be a whole number between 0 and 20';
+                      }
+                      return null;
+                    },
+                  ),
                   const SizedBox(height: 16),
                   SizedBox(
                     height: 48,
@@ -186,7 +230,9 @@ class _OrderScreenState extends State<OrderScreen> {
                                                 customerNameController.text.trim(),
                                             orderDate: formattedDate,
                                             items: orderItems,
-                                            totalCents: (grandTotal * 100).round(),
+                                            subtotalCents: subtotalCents,
+                                            discountPercent: discountPercent,
+                                            totalCents: totalCents,
                                           ),
                                         );
                                   }
@@ -285,24 +331,56 @@ class _OrderScreenState extends State<OrderScreen> {
                     ),
             ),
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               width: double.infinity,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Column(
                 children: [
-                  const Text(
-                    "Grand Total",
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text("Subtotal", style: TextStyle(fontSize: 15)),
+                      Text(
+                        "₹${(subtotalCents / 100).toStringAsFixed(2)}",
+                        style: const TextStyle(fontSize: 15),
+                      ),
+                    ],
                   ),
-                  Text(
-                    "₹${grandTotal.toStringAsFixed(2)}",
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "Discount ($discountPercent%)",
+                        style: const TextStyle(fontSize: 15),
+                      ),
+                      Text(
+                        "-₹${(discountCents / 100).toStringAsFixed(2)}",
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: Colors.green.shade700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        "Total",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        "₹${(totalCents / 100).toStringAsFixed(2)}",
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

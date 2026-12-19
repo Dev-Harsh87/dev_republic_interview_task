@@ -10,19 +10,5 @@ final dio = Dio(
   ),
 );
 
-Future<void> submitOrder(OrderPlacedModel orderPlacedModel) async {
-  try {
-    final response = await dio.post(
-      '/submitOrders',
-      data: orderPlacedModel.toJson(),
-    );
 
-    print(response.data);
-  } on DioException catch (e) {
-    print("Dio Error: ${e.message}");
-    print("Response: ${e.response?.data}");
-  } catch (e) {
-    print("Error: $e");
-  }
-}
 

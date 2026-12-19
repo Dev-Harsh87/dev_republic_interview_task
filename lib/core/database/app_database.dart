@@ -21,8 +21,9 @@ class AppDatabase {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
 
@@ -32,11 +33,27 @@ class AppDatabase {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         client_order_id TEXT NOT NULL,
         customer_name TEXT NOT NULL,
+        subtotal_cents INTEGER NOT NULL DEFAULT 0,
+        discount_percent INTEGER NOT NULL DEFAULT 0,
         total_cents INTEGER NOT NULL,
         order_date TEXT NOT NULL,
         items_json TEXT NOT NULL,
-        sync_status TEXT NOT NULL 
+        sync_status TEXT NOT NULL
       )
     ''');
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute(
+        'ALTER TABLE orders ADD COLUMN subtotal_cents INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute(
+        'ALTER TABLE orders ADD COLUMN discount_percent INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute(
+        'UPDATE orders SET subtotal_cents = total_cents WHERE subtotal_cents = 0',
+      );
+    }
   }
 }

@@ -1,64 +1,65 @@
 import 'package:dev_republic_interview_task/feature/data/model/order_place_model.dart';
-import 'package:dio/dio.dart';
 
 class OrderSyncException implements Exception {
   final String message;
   final bool isRejected;
+  final int? statusCode;
+  final int? retryAfterSeconds;
 
-  OrderSyncException(this.message, {this.isRejected = false});
+  OrderSyncException(
+    this.message, {
+    this.isRejected = false,
+    this.statusCode,
+    this.retryAfterSeconds,
+  });
 
   @override
   String toString() => message;
 }
 
-abstract class OrderRemoteDatasource {
-  Future<void> syncOrders(OrderPlacedModel orderPlacedModel);
+class OrderSubmitResult {
+  final String clientOrderId;
+  final String status; // 'accepted' | 'duplicate' | 'rejected'
+  final String? serverOrderNumber;
+  final int? serverTotalCents;
+  final String? errorCode;
+  final String? message;
+
+  const OrderSubmitResult({
+    required this.clientOrderId,
+    required this.status,
+    this.serverOrderNumber,
+    this.serverTotalCents,
+    this.errorCode,
+    this.message,
+  });
+
+  factory OrderSubmitResult.fromJson(Map<String, dynamic> json) {
+    return OrderSubmitResult(
+      clientOrderId: json['clientOrderId'] as String? ?? '',
+      status: json['status'] as String? ?? 'rejected',
+      serverOrderNumber: json['serverOrderNumber'] as String?,
+      serverTotalCents: json['serverTotalCents'] as int?,
+      errorCode: json['errorCode'] as String?,
+      message: json['message'] as String?,
+    );
+  }
 }
 
-class OrderRemoteDatasourceImpl implements OrderRemoteDatasource {
-  final Dio dio;
+class SubmitOrdersResponse {
+  final List<OrderSubmitResult> results;
 
-  OrderRemoteDatasourceImpl(this.dio);
+  const SubmitOrdersResponse({required this.results});
 
-  @override
-  Future<void> syncOrders(OrderPlacedModel orderPlacedModel) async {
-    try {
-      final response = await dio.post(
-        '/submitOrders',
-        data: orderPlacedModel.toJson(),
-      );
-
-      final statusCode = response.statusCode;
-      if (statusCode == null || statusCode < 200 || statusCode >= 300) {
-        final isPermanent = _isPermanentRejection(statusCode);
-        throw OrderSyncException(
-          'Sync failed with status: $statusCode',
-          isRejected: isPermanent,
-        );
-      }
-    } on OrderSyncException {
-      rethrow;
-    } on DioException catch (e) {
-      final statusCode = e.response?.statusCode;
-      final isPermanent = _isPermanentRejection(statusCode);
-      throw OrderSyncException(
-        e.response?.data?.toString() ??
-            e.message ??
-            'Network error during sync',
-        isRejected: isPermanent,
-      );
-    } catch (e) {
-      throw OrderSyncException(e.toString());
-    }
+  factory SubmitOrdersResponse.fromJson(Map<String, dynamic> json) {
+    return SubmitOrdersResponse(
+      results: (json['results'] as List<dynamic>? ?? [])
+          .map((e) => OrderSubmitResult.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
   }
+}
 
-  bool _isPermanentRejection(int? statusCode) {
-    if (statusCode == null) return false;
-    // 408 (Request Timeout) and 429 (Too Many Requests) are temporary;
-    // other 4xx responses are permanent server rejections.
-    return statusCode >= 400 &&
-        statusCode < 500 &&
-        statusCode != 408 &&
-        statusCode != 429;
-  }
+abstract class OrderRemoteDatasource {
+  Future<SubmitOrdersResponse> submitOrders(OrderPlacedModel request);
 }

@@ -12,6 +12,8 @@ abstract class OrderRepository {
 }
 
 class OrderRepositoryImpl implements OrderRepository {
+  static const int _maxBatchSize = 5;
+
   final OrderLocalDatasource localDatasource;
   final OrderRemoteDatasource remoteDatasource;
   bool _isSyncing = false;
@@ -45,7 +47,6 @@ class OrderRepositoryImpl implements OrderRepository {
     }
 
     _isSyncing = true;
-    List<String> syncIds = const [];
     try {
       final connectivity = await Connectivity().checkConnectivity();
       if (connectivity.every((result) => result == ConnectivityResult.none)) {
@@ -57,31 +58,59 @@ class OrderRepositoryImpl implements OrderRepository {
         return;
       }
 
-      syncIds = syncableOrders.map((o) => o.clientOrderId).toList();
-      await localDatasource.updateOrdersSyncStatus(
-        syncIds,
-        OrderSyncStatus.syncing,
-      );
+      for (var i = 0; i < syncableOrders.length; i += _maxBatchSize) {
+        final end = (i + _maxBatchSize < syncableOrders.length)
+            ? i + _maxBatchSize
+            : syncableOrders.length;
+        final batch = syncableOrders.sublist(i, end);
+        final batchIds = batch.map((o) => o.clientOrderId).toList();
 
-      await remoteDatasource.syncOrders(
-        OrderPlacedModel(orders: syncableOrders),
-      );
-      await localDatasource.updateOrdersSyncStatus(
-        syncIds,
-        OrderSyncStatus.synced,
-      );
-    } on OrderSyncException catch (e) {
-      await localDatasource.updateOrdersSyncStatus(
-        syncIds,
-        e.isRejected ? OrderSyncStatus.rejected : OrderSyncStatus.failed,
-      );
-      rethrow;
-    } catch (_) {
-      await localDatasource.updateOrdersSyncStatus(
-        syncIds,
-        OrderSyncStatus.failed,
-      );
-      rethrow;
+        await localDatasource.updateOrdersSyncStatus(
+          batchIds,
+          OrderSyncStatus.syncing,
+        );
+
+        try {
+          final response = await remoteDatasource.submitOrders(
+            OrderPlacedModel(orders: batch),
+          );
+
+          final syncedIds = <String>[];
+          final rejectedIds = <String>[];
+          for (final result in response.results) {
+            if (result.status == 'accepted' || result.status == 'duplicate') {
+              syncedIds.add(result.clientOrderId);
+            } else {
+              rejectedIds.add(result.clientOrderId);
+            }
+          }
+
+          if (syncedIds.isNotEmpty) {
+            await localDatasource.updateOrdersSyncStatus(
+              syncedIds,
+              OrderSyncStatus.synced,
+            );
+          }
+          if (rejectedIds.isNotEmpty) {
+            await localDatasource.updateOrdersSyncStatus(
+              rejectedIds,
+              OrderSyncStatus.rejected,
+            );
+          }
+        } on OrderSyncException catch (e) {
+          await localDatasource.updateOrdersSyncStatus(
+            batchIds,
+            e.isRejected ? OrderSyncStatus.rejected : OrderSyncStatus.failed,
+          );
+          rethrow;
+        } catch (_) {
+          await localDatasource.updateOrdersSyncStatus(
+            batchIds,
+            OrderSyncStatus.failed,
+          );
+          rethrow;
+        }
+      }
     } finally {
       _isSyncing = false;
     }

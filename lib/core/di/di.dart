@@ -1,5 +1,5 @@
 import 'package:dev_republic_interview_task/core/database/app_database.dart';
-import 'package:dev_republic_interview_task/core/network/api_class.dart';
+import 'package:dev_republic_interview_task/core/network/mock_order_server.dart';
 import 'package:dev_republic_interview_task/feature/data/datasource/order_local_datasource.dart';
 import 'package:dev_republic_interview_task/feature/data/datasource/order_remote_datasoruce.dart';
 import 'package:dev_republic_interview_task/feature/data/datasource/product_datasource.dart';
@@ -14,6 +14,7 @@ final sl = GetIt.instance;
 
 Future<void> initDependencies() async {
   sl.registerLazySingleton<AppDatabase>(() => AppDatabase.instance);
+  sl.registerLazySingleton<MockOrderServer>(() => MockOrderServer());
 
   // Datasources
   sl.registerLazySingleton<ProductDatasource>(
@@ -23,7 +24,7 @@ Future<void> initDependencies() async {
     () => OrderLocalDatasourceImpl(sl<AppDatabase>()),
   );
   sl.registerLazySingleton<OrderRemoteDatasource>(
-    () => OrderRemoteDatasourceImpl(dio),
+    () => sl<MockOrderServer>(),
   );
 
   // Repositories

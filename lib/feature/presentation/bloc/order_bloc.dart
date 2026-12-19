@@ -29,8 +29,10 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
         customerName: event.customerName,
         orderDate: event.orderDate,
         items: event.items,
+        subtotalCents: event.subtotalCents,
+        discountPercent: event.discountPercent,
         totalCents: event.totalCents,
-        syncStatus: 'pending',
+        syncStatus: OrderSyncStatus.pending,
       );
       await orderRepository.createOrder(newOrder);
       emit(const OrderSuccess('Order placed successfully'));

@@ -28,6 +28,8 @@ class OrderLocalDatasourceImpl implements OrderLocalDatasource {
     await db.insert('orders', {
       'client_order_id': order.clientOrderId,
       'customer_name': order.customerName,
+      'subtotal_cents': order.subtotalCents,
+      'discount_percent': order.discountPercent,
       'total_cents': order.totalCents,
       'order_date': order.orderDate,
       'items_json': itemsJson,
@@ -61,12 +63,17 @@ class OrderLocalDatasourceImpl implements OrderLocalDatasource {
               .map((item) => Items.fromJson(item as Map<String, dynamic>))
               .toList();
 
+      final totalCents = row['total_cents'] as int;
+      final rawSubtotal = row['subtotal_cents'] as int?;
       return Orders(
         clientOrderId: row['client_order_id'] as String,
         customerName: row['customer_name'] as String,
         orderDate: row['order_date'] as String,
         items: decodedItems,
-        totalCents: row['total_cents'] as int,
+        subtotalCents:
+            (rawSubtotal == null || rawSubtotal == 0) ? totalCents : rawSubtotal,
+        discountPercent: (row['discount_percent'] as int?) ?? 0,
+        totalCents: totalCents,
         syncStatus: row['sync_status'] as String? ?? OrderSyncStatus.pending,
       );
     }).toList();
@@ -81,6 +88,8 @@ class OrderLocalDatasourceImpl implements OrderLocalDatasource {
       'orders',
       {
         'customer_name': order.customerName,
+        'subtotal_cents': order.subtotalCents,
+        'discount_percent': order.discountPercent,
         'total_cents': order.totalCents,
         'order_date': order.orderDate,
         'items_json': itemsJson,
